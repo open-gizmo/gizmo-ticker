@@ -1,8 +1,10 @@
 #include "matrix.h"
+#include "price_message.h"
 #include "../config/config.h"
 #include "../utils/utils.h"
 #include "../api/api.h"
 #include "../serial/serial.h"
+#include <gizmo/format.h>
 #include <gizmo/text.h>
 #include <SPI.h>
 
@@ -15,17 +17,34 @@ namespace {
 
 	constexpr uint16_t PRICE_MESSAGE_PAUSE = 30000;
 	constexpr byte MAX_NUMBER_SIZE = 30;
+	constexpr uint8_t COLUMNS_PER_MODULE = 8;
 
 	// Brightness change requested by the web server task, applied by the main loop (MD_MAX72XX is not thread-safe)
 	volatile bool isIntensityChangePending = false;
 
-	// Format the current price message
+	// Format the current price message (the compact text when only that one fits the display whole, as on 12 modules)
 	void formatPriceMessage(char *message, size_t messageLength, const MarketTickerData &marketData) {
 		char tempString[MAX_NUMBER_SIZE];
 		char tempString2[MAX_NUMBER_SIZE];
 		formatPrice(marketData.currentPrice, tempString, MAX_NUMBER_SIZE);
 		formatCurrency(marketData.priceChangePercentage24h, tempString2, MAX_NUMBER_SIZE);
-		snprintf(message, messageLength, " %s $ %s  (%s%%)", marketData.tickerLabel, tempString, tempString2);
+		buildFullPriceText(message, messageLength, marketData.tickerLabel, tempString, tempString2);
+		if (matrix == nullptr) {
+			return; // Not set up yet: no width to fit
+		}
+
+		// Build the compact text: no cents on large prices, one decimal on the change
+		char compactMessage[BUF_SIZE];
+		const int priceDecimals = isPriceShownWhole(marketData.currentPrice) ? 0 : gizmo::getSignificantDecimals(marketData.currentPrice);
+		formatWithDecimals(marketData.currentPrice, priceDecimals, tempString, MAX_NUMBER_SIZE);
+		formatWithDecimals(marketData.priceChangePercentage24h, 1, tempString2, MAX_NUMBER_SIZE);
+		buildCompactPriceText(compactMessage, sizeof(compactMessage), marketData.tickerLabel, tempString, tempString2);
+
+		// Use it when it makes the price and the change fit together
+		const uint16_t displayColumns = getDeviceConfig().matrixModules * COLUMNS_PER_MODULE;
+		if (shouldUseCompactPrice(matrix->getTextColumns(message), matrix->getTextColumns(compactMessage), displayColumns)) {
+			gizmo::copyString(message, compactMessage, messageLength);
+		}
 	}
 
 	// Format the price change message

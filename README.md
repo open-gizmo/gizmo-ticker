@@ -88,6 +88,7 @@ Behind the scenes, the firmware and web app stay aligned through the same settin
 - Live cryptocurrency data on a MAX7219 LED matrix.
 - ESP32 firmware with Wi-Fi setup, settings stored in flash, and embedded HTTP configuration.
 - Web-based configuration for Wi-Fi credentials, API key, and display settings.
+- The price and its daily change shown together on wide displays (such as 12 modules), in a shorter text when the full one doesn't fit.
 - Adjustable scroll speed, selected metrics, and matrix behavior.
 - Nuxt 4 interface that mirrors the firmware configuration flow.
 - `@brumaombra/ui-vintage` UI system shared across layout, forms, dialogs, and overlays.
@@ -236,7 +237,7 @@ The firmware is split into focused modules under `microcontroller/src/`:
 
 ### 🧪 Tests
 
-The hardware-free logic (the settings format of the web API, when to fetch the market data, how its reply is read, and the guide for agents) is tested on your computer, no board needed:
+The hardware-free logic (the settings format of the web API, when to fetch the market data, how its reply is read, the text of the price, and the guide for agents) is tested on your computer, no board needed:
 
 ```bash
 cd microcontroller

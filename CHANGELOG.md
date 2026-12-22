@@ -4,6 +4,8 @@ What changed in each release. New notes go under **Unreleased** while the work i
 
 ## Unreleased
 
+- On wide displays (such as 12 modules), the price and its daily change now fit together: when the full text is too wide, the ticker shows a shorter one, like `BTC $98,765 -1.2%`, if that one fits. Displays of 4 modules show the same text as before. Flash the new firmware to get it.
+
 ## v1.3.1 - 2026-11-25
 
 - gizmo-common v2.7.0: when the device sends an answer the web app can't read, it now shows an error ("The device sent an answer the app could not read.") instead of carrying on with empty values. Flash the new firmware to get it.

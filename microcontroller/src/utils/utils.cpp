@@ -51,6 +51,11 @@ void formatCurrency(double value, char *output, const byte length) {
 	gizmo::formatNumber(value, 2, getConfiguredNumberFormat(), output, length);
 }
 
+// Format a number with the configured separators and a given number of decimals
+void formatWithDecimals(double value, int decimals, char *output, const byte length) {
+	gizmo::formatNumber(value, decimals, getConfiguredNumberFormat(), output, length);
+}
+
 // Format a price with the configured separators (2 decimals from $1 up, more below so coins worth cents stay readable)
 void formatPrice(double value, char *output, const byte length) {
 	gizmo::formatNumber(value, gizmo::getSignificantDecimals(value), getConfiguredNumberFormat(), output, length);
