@@ -4,7 +4,8 @@ What changed in each release. New notes go under **Unreleased** while the work i
 
 ## Unreleased
 
-- On wide displays (such as 12 modules), the price and its daily change now fit together: when the full text is too wide, the ticker shows a shorter one, like `BTC $98,765 -1.2%`, if that one fits. Displays of 4 modules show the same text as before. Flash the new firmware to get it.
+- On wide displays (such as 12 modules), the price and its daily change now fit together: when the full text is too wide, the ticker shows a shorter one, like `BTC $98,765 -1.2%`, if that one fits. Flash the new firmware to get it.
+- On displays too narrow for that text (4 and 8 modules), the full text scrolls by, then the price alone stays still for 30 seconds, as precise as it fits: `98,765`, `125.4K` or `0.0236` on 4 modules, `$98,765.43` on 8. The display used to rest on the end of the text, with the price already gone. Flash the new firmware to get it.
 - The matrix now says why the prices don't load: CoinGecko refused the API key, too many requests, or no internet. It used to say "Error while calling the API" for everything. Until the first prices arrive the message stays on, instead of showing once and leaving the matrix dark. Flash the new firmware to get it.
 - After you change coin, a failed fetch shows its error. The matrix used to keep scrolling the prices of the old coin. Flash the new firmware to get it.
 - With a refused API key, or too many requests, the ticker asks CoinGecko again every 6 minutes instead of every 30 seconds, so it doesn't use up your quota. A new key is still tried right away. Flash the new firmware to get it.

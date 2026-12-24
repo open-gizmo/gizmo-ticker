@@ -89,6 +89,7 @@ Behind the scenes, the firmware and web app stay aligned through the same settin
 - ESP32 firmware with Wi-Fi setup, settings stored in flash, and embedded HTTP configuration.
 - Web-based configuration for Wi-Fi credentials, API key, and display settings.
 - The price and its daily change shown together on wide displays (such as 12 modules), in a shorter text when the full one doesn't fit.
+- On narrow displays, the full text scrolls by, then a price that fits (like `98,765` on 4 modules) stays still for 30 seconds.
 - Adjustable scroll speed, selected metrics, and matrix behavior.
 - Nuxt 4 interface that mirrors the firmware configuration flow.
 - `@brumaombra/ui-vintage` UI system shared across layout, forms, dialogs, and overlays.
