@@ -21,7 +21,8 @@ namespace {
 
 	// Choose the matrix message for the current Wi-Fi state (string literals, so the pointer stays valid)
 	const char *getWiFiStatusMessage() {
-		if (gizmo::getWifiStatus() == gizmo::WifiStatus::Connecting) {
+		// Still trying: the setup hotspot opens only once the saved network has failed, so don't send anyone to it before
+		if (gizmo::getWifiStatus() == gizmo::WifiStatus::Connecting || !gizmo::isAccessPointActive()) {
 			return "Connecting to Wi-Fi...";
 		}
 		return "Not connected to Wi-Fi. Use the 'Gizmo-Ticker' access point to enter the Wi-Fi credentials.";

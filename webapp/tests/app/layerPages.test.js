@@ -30,11 +30,11 @@ describe('pages of the layer', () => {
         ]);
     });
 
-    // The error page has the words of the ticker: its button goes to the Wi-Fi setup, and the layer's own texts stay
+    // The error page has the words of the ticker: its button goes to the ticker page (it used to say "Back to setup"), and the layer's own texts stay
     it('shows the error page with the ticker wording', async () => {
         const wrapper = await mountSuspended(ErrorPage, { props: { error: { statusCode: 404 } } });
         expect(wrapper.text()).toContain('Page not found');
-        expect(wrapper.text()).toContain('Back to setup');
+        expect(wrapper.text()).toContain('Back to the ticker');
         expect(wrapper.text()).toContain('Gizmo Ticker');
     });
 

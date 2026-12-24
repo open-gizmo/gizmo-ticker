@@ -142,7 +142,6 @@ void test_settings_round_trip() {
 	TEST_ASSERT_EQUAL_UINT8(16, reloadedConfig.matrixModules);
 }
 
-// Run all the settings JSON tests
 // Only whole 4-in-1 boards, from one to eight
 void test_matrix_modules_come_in_boards_of_four() {
 	for (long modules = 4; modules <= 32; modules += 4) {
@@ -155,6 +154,23 @@ void test_matrix_modules_come_in_boards_of_four() {
 	TEST_ASSERT_TRUE(isValidMatrixModules(MATRIX_MODULES_DEFAULT));
 }
 
+// The key goes in an HTTP header as it is, so a line break in it could add headers to the request
+void test_api_key_has_only_visible_characters() {
+	TEST_ASSERT_TRUE(isValidApiKey("CG-abcdefghijklmnopqrstuvwx"));
+	TEST_ASSERT_TRUE(isValidApiKey("")); // Clears the key
+	TEST_ASSERT_FALSE(isValidApiKey("CG-abc\r\nHost: elsewhere"));
+	TEST_ASSERT_FALSE(isValidApiKey("CG-abc "));
+	TEST_ASSERT_FALSE(isValidApiKey("CG-abc\x7F"));
+	TEST_ASSERT_FALSE(isValidApiKey("CG-\xC3\xA8"));
+}
+
+// The key must fit what the device stores: 34 characters
+void test_api_key_fits_the_storage() {
+	TEST_ASSERT_TRUE(isValidApiKey("kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"));
+	TEST_ASSERT_FALSE(isValidApiKey("kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"));
+}
+
+// Run all the settings JSON tests
 int main() {
 	UNITY_BEGIN();
 
@@ -169,6 +185,10 @@ int main() {
 	RUN_TEST(test_overlong_coin_is_cut_off_safely);
 	RUN_TEST(test_settings_round_trip);
 	RUN_TEST(test_matrix_modules_come_in_boards_of_four);
+
+	// API key
+	RUN_TEST(test_api_key_has_only_visible_characters);
+	RUN_TEST(test_api_key_fits_the_storage);
 
 	return UNITY_END();
 }

@@ -7,10 +7,15 @@ namespace {
 	MarketRefreshSchedule schedule;
 
 	// Run one fetch at a time: start it and end it right away
-	void runFetch(bool isSuccessful, uint32_t currentMillis) {
+	void runFetchWithResult(MarketRefreshResult result, uint32_t currentMillis) {
 		TEST_ASSERT_TRUE(isMarketRefreshDue(schedule, currentMillis));
 		startMarketRefresh(schedule);
-		completeMarketRefresh(schedule, isSuccessful, currentMillis);
+		completeMarketRefresh(schedule, result, currentMillis);
+	}
+
+	// Run one fetch that works or fails
+	void runFetch(bool isSuccessful, uint32_t currentMillis) {
+		runFetchWithResult(isSuccessful ? MarketRefreshResult::Success : MarketRefreshResult::Failure, currentMillis);
 	}
 }
 
@@ -70,6 +75,21 @@ void test_failure_after_success_retries_sooner() {
 	TEST_ASSERT_TRUE(isMarketRefreshDue(schedule, 1000 + MARKET_REFRESH_INTERVAL_MS + MARKET_RETRY_INTERVAL_MS));
 }
 
+// A refused fetch (a wrong API key, too many requests) waits for the refresh interval: it used to be repeated every 30 seconds, which only kept the refusals coming
+void test_refusal_waits_for_the_refresh_interval() {
+	runFetchWithResult(MarketRefreshResult::Refused, 1000);
+	TEST_ASSERT_FALSE(isMarketRefreshDue(schedule, 1000 + MARKET_RETRY_INTERVAL_MS));
+	TEST_ASSERT_FALSE(isMarketRefreshDue(schedule, 1000 + MARKET_REFRESH_INTERVAL_MS - 1));
+	TEST_ASSERT_TRUE(isMarketRefreshDue(schedule, 1000 + MARKET_REFRESH_INTERVAL_MS));
+}
+
+// A new API key is tried right away, even after a refusal
+void test_requested_refresh_skips_the_wait_of_a_refusal() {
+	runFetchWithResult(MarketRefreshResult::Refused, 1000);
+	requestMarketRefresh(schedule);
+	TEST_ASSERT_TRUE(isMarketRefreshDue(schedule, 1001));
+}
+
 /******************************** Requested refresh ********************************/
 
 // A requested refresh skips the wait (for example after a coin change)
@@ -93,7 +113,7 @@ void test_refresh_requested_during_a_fetch_runs_after_it() {
 	TEST_ASSERT_FALSE(isMarketRefreshDue(schedule, 2000));
 
 	// Expect another fetch right after the running one ends, then the normal wait again
-	completeMarketRefresh(schedule, true, 3000);
+	completeMarketRefresh(schedule, MarketRefreshResult::Success, 3000);
 	TEST_ASSERT_TRUE(isMarketRefreshDue(schedule, 3000));
 	runFetch(true, 3000);
 	TEST_ASSERT_FALSE(isMarketRefreshDue(schedule, 3001));
@@ -156,6 +176,13 @@ void test_data_turns_stale_without_a_success() {
 	TEST_ASSERT_TRUE(isMarketDataStale(schedule, 1000 + MARKET_STALE_AFTER_MS));
 }
 
+// Data dropped after a coin change is not old data (the matrix shows the error of the new coin instead)
+void test_forgotten_data_is_not_stale() {
+	runFetch(true, 1000);
+	forgetMarketData(schedule);
+	TEST_ASSERT_FALSE(isMarketDataStale(schedule, 1000 + MARKET_STALE_AFTER_MS));
+}
+
 // A success makes the data fresh again
 void test_success_clears_the_stale_warning() {
 	runFetch(true, 1000);
@@ -188,6 +215,8 @@ int main() {
 	RUN_TEST(test_first_failure_waits_for_the_retry_interval);
 	RUN_TEST(test_repeated_failures_keep_the_retry_interval);
 	RUN_TEST(test_failure_after_success_retries_sooner);
+	RUN_TEST(test_refusal_waits_for_the_refresh_interval);
+	RUN_TEST(test_requested_refresh_skips_the_wait_of_a_refusal);
 	RUN_TEST(test_requested_refresh_skips_the_wait);
 	RUN_TEST(test_requested_refresh_skips_the_retry_wait);
 	RUN_TEST(test_refresh_requested_during_a_fetch_runs_after_it);
@@ -197,6 +226,7 @@ int main() {
 	RUN_TEST(test_cancelled_fetch_keeps_the_age_of_the_data);
 	RUN_TEST(test_no_stale_warning_before_any_success);
 	RUN_TEST(test_data_turns_stale_without_a_success);
+	RUN_TEST(test_forgotten_data_is_not_stale);
 	RUN_TEST(test_success_clears_the_stale_warning);
 	RUN_TEST(test_data_age_is_in_whole_minutes);
 	RUN_TEST(test_data_age_works_across_clock_rollover);

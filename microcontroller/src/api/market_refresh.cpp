@@ -24,14 +24,14 @@ void startMarketRefresh(MarketRefreshSchedule &schedule) {
 	schedule.isRefreshRequested = false;
 }
 
-// Schedule the next fetch: the normal interval after a success, the retry interval after a failure
-void completeMarketRefresh(MarketRefreshSchedule &schedule, bool isSuccessful, uint32_t completedAt) {
+// Schedule the next fetch: the normal interval after a success or a refusal, the retry interval after any other failure
+void completeMarketRefresh(MarketRefreshSchedule &schedule, MarketRefreshResult result, uint32_t completedAt) {
 	schedule.isFetchInProgress = false;
 	schedule.nextFetchScheduledAt = completedAt;
-	schedule.nextFetchDelay = isSuccessful ? MARKET_REFRESH_INTERVAL_MS : MARKET_RETRY_INTERVAL_MS;
+	schedule.nextFetchDelay = result == MarketRefreshResult::Failure ? MARKET_RETRY_INTERVAL_MS : MARKET_REFRESH_INTERVAL_MS;
 
 	// Remember when the data on screen was fetched
-	if (isSuccessful) {
+	if (result == MarketRefreshResult::Success) {
 		schedule.hasSucceeded = true;
 		schedule.lastSuccessAt = completedAt;
 	}
@@ -46,6 +46,11 @@ void cancelMarketRefresh(MarketRefreshSchedule &schedule) {
 // Ask for a fetch right away (if one is running, the next one starts as soon as it ends)
 void requestMarketRefresh(MarketRefreshSchedule &schedule) {
 	schedule.isRefreshRequested = true;
+}
+
+// Forget that a fetch has worked: there is no data to show anymore (it was for another coin)
+void forgetMarketData(MarketRefreshSchedule &schedule) {
+	schedule.hasSucceeded = false;
 }
 
 // Check whether the data on screen is old enough to warn about (only once a fetch has worked: before that, the matrix shows the error itself)

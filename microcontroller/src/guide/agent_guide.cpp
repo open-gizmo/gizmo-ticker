@@ -23,7 +23,7 @@ curl "http://{host}/api/config"
 
 ## Tips
 
-- `cryptoCoin` is the CoinGecko ID of the coin (for example `bitcoin` or `ethereum`), not its symbol.
+- `cryptoCoin` is the CoinGecko ID of the coin, not its symbol: `bitcoin` or `kaspa`, the two coins the ticker supports.
 - The sections the matrix scrolls through are `currentPrice`, `priceChange` (over 24 hours), `marketCap`, `dailyHighLow`, `yearHighLow`, `openPrice` and `volume`: each is `true` when it is shown. Prices are in US dollars.
 - `formatType` is `US` (1,234.56) or `EU` (1.234,56); `matrixModules` counts the 8x8 blocks of the matrix, in steps of 4.
 - The ticker shows its prices on the matrix only: read them from CoinGecko for the same coin.

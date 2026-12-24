@@ -77,9 +77,9 @@ describe('locales', () => {
         expect(keys.filter(key => !(key in englishTexts))).toEqual([]);
     });
 
-    // The app words the button of the error page its own way (it goes to the Wi-Fi setup), and the rest of the layer's texts still has to be there
+    // The app words the button of the error page its own way (it goes to the ticker page), and the rest of the layer's texts still has to be there
     it('words the error page button without replacing the layer texts', () => {
-        expect(englishTexts['gizmo.errors.backToHome']).toBe('Back to setup');
+        expect(englishTexts['gizmo.errors.backToHome']).toBe('Back to the ticker');
         expect(layerTexts['gizmo.errors.pageNotFound']).toBeDefined();
         expect(Object.keys(englishTexts).filter(key => key.startsWith('gizmo.') && !(key in layerTexts))).toEqual([]);
     });

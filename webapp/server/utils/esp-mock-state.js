@@ -1,8 +1,8 @@
 // The Wi-Fi and device mock (its state, the responses and errors of the firmware) comes from the gizmo-common layer: this file adds the settings and the API key of the ticker
 import { getGizmoMockState, restartMockDevice } from 'gizmo-common/web/server/utils/gizmo-mock.js';
 
-// Limit of the firmware (ticker config), counted in bytes like the C strings on the device
-export const MAX_API_KEY_LENGTH = 34;
+// Check an API key like the firmware (device_config.h): up to 34 visible ASCII characters, without spaces (empty clears the key)
+export const isValidApiKey = apiKey => /^[!-~]{0,34}$/.test(apiKey);
 
 // Settings of a device right after a reset (the firmware defaults)
 const factoryConfig = () => ({

@@ -7,6 +7,7 @@ import { showConfirmDialog } from '@brumaombra/ui-vintage/confirm-dialog';
 import { ListRow } from '@brumaombra/ui-vintage/list';
 import { showMessageDialog } from '@brumaombra/ui-vintage/message-dialog';
 import { resetSettings } from '~/composables/useDeviceApi.js';
+import { forgetDeviceConfig } from '~/composables/useDeviceConfig.js';
 import { useGlobalStore } from '~/composables/stores/useGlobalStore.js';
 
 const globalStore = useGlobalStore();
@@ -16,12 +17,13 @@ const { t } = useI18n();
 const resetSavedSettings = async () => {
     try {
         setBusy(true);
-        const result = await resetSettings();
+        await resetSettings();
+        forgetDeviceConfig();
         showMessageDialog({
             type: 'info',
             icon: InformationCircleIcon,
             title: t('pages.device.resetInfoTitle'),
-            message: result.message || t('pages.device.resetInfoMessage'),
+            message: t('pages.device.resetInfoMessage'),
             closeText: t('common.close'),
             closeButtonIcon: Cancel01Icon
         });

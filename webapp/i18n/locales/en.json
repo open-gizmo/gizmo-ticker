@@ -31,7 +31,7 @@
             "clear_settings_failed": "The device could not reset the saved settings. Please try again.",
             "missing_api_key": "Please enter an API key before saving.",
             "invalid_settings_field": "One of the settings has a value the device does not accept. Please check them and try again.",
-            "invalid_api_key": "The API key is not valid or too long (up to 34 characters).",
+            "invalid_api_key": "The API key is not valid. A key has up to 34 characters, without spaces or accents.",
             "api_key_save_failed": "The device could not save the API key. Please try again.",
             "settings_save_failed": "The device could not save the settings. Please try again."
         }
@@ -41,7 +41,7 @@
             "title": "API Key",
             "label": "API key",
             "placeholder": "Paste your API key",
-            "note": "Use a key with enough quota for frequent polling. The current firmware expects the API key as a plain string.",
+            "note": "The prices come from CoinGecko. Create a free Demo API key at coingecko.com/en/api and paste it here. The ticker tries it right away: if the prices don't load, the matrix says why.",
             "saveAction": "Save API key",
             "saveSuccess": "The API key has been saved successfully!",
             "saveError": "An error occurred while saving the API key",
@@ -49,7 +49,8 @@
             "confirmMessage": "Store this API key on the device and replace the current value?",
             "newKeyTitle": "New key",
             "currentKeyLabel": "Saved key",
-            "notSet": "No key saved yet"
+            "notSet": "No key saved yet",
+            "unknown": "Couldn't read the saved key"
         },
         "ticker": {
             "title": "Ticker",
@@ -90,7 +91,7 @@
             },
             "formatType": {
                 "label": "Thousands separator",
-                "note": "The formatting updates on the next API refresh.",
+                "note": "The new format shows from the next message on the matrix.",
                 "usMeta": "Comma thousands, dot decimals",
                 "euMeta": "Dot thousands, comma decimals"
             },
@@ -118,15 +119,15 @@
             "title": "Device",
             "resetAction": "Reset saved settings",
             "resetInfoTitle": "Device restarting",
-            "resetInfoMessage": "The device settings were cleared and the firmware is restarting.",
+            "resetInfoMessage": "The ticker forgot its settings, the API key and the Wi-Fi network, and is restarting into its setup hotspot. Join the Gizmo-Ticker Wi-Fi to set it up again.",
             "resetError": "An error occurred while resetting the settings",
             "resetConfirmTitle": "Reset saved settings",
-            "resetConfirmMessage": "Clear the saved settings and restart the firmware?"
+            "resetConfirmMessage": "The ticker will forget its settings, the API key and the Wi-Fi network, then restart into its setup hotspot. You will need to join the Gizmo-Ticker Wi-Fi to set it up again."
         }
     },
     "gizmo": {
         "errors": {
-            "backToHome": "Back to setup"
+            "backToHome": "Back to the ticker"
         }
     }
 }

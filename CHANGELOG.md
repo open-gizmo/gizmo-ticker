@@ -5,6 +5,14 @@ What changed in each release. New notes go under **Unreleased** while the work i
 ## Unreleased
 
 - On wide displays (such as 12 modules), the price and its daily change now fit together: when the full text is too wide, the ticker shows a shorter one, like `BTC $98,765 -1.2%`, if that one fits. Displays of 4 modules show the same text as before. Flash the new firmware to get it.
+- The matrix now says why the prices don't load: CoinGecko refused the API key, too many requests, or no internet. It used to say "Error while calling the API" for everything. Until the first prices arrive the message stays on, instead of showing once and leaving the matrix dark. Flash the new firmware to get it.
+- After you change coin, a failed fetch shows its error. The matrix used to keep scrolling the prices of the old coin. Flash the new firmware to get it.
+- With a refused API key, or too many requests, the ticker asks CoinGecko again every 6 minutes instead of every 30 seconds, so it doesn't use up your quota. A new key is still tried right away. Flash the new firmware to get it.
+- While the ticker is connecting to your Wi-Fi, the matrix says so. It used to send you to a `Gizmo-Ticker` hotspot that wasn't open yet. Flash the new firmware to get it.
+- The setup page of the hotspot no longer opens with an error message on top. Flash the new firmware to get it.
+- **Reset saved settings** now says that it also forgets the API key and the Wi-Fi network, and the web app forgets the old settings with it, so saving can't bring them back. Flash the new firmware to get it.
+- The API Key page says which key you need (a free CoinGecko Demo key) and where to get it. An API key with spaces, line breaks or accents is refused. Flash the new firmware to get it.
+- Small fixes in the web app: the message about the restart shows every time you change the number of modules, the API Key page no longer says "No key saved yet" when it couldn't read the ticker, the button of the error page says where it goes, and some Italian accents are back. Flash the new firmware to get it.
 
 ## v1.3.1 - 2026-11-25
 

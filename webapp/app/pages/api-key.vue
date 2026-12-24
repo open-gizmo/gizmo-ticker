@@ -29,9 +29,12 @@ const isFormValid = computed(() => {
     return trimmedApiKey.value !== '';
 });
 
-// Key saved on the device (the device only ever returns it masked)
+// Key saved on the device (the device only ever returns it masked), or why there is none to show
 const savedApiKeyLabel = computed(() => {
-    return globalStore.value.config.apiKey || t('pages.apiKey.notSet');
+    const { config, configLoaded, configLoadFailed } = globalStore.value;
+    if (config.apiKey) return config.apiKey;
+    if (configLoaded) return t('pages.apiKey.notSet');
+    return configLoadFailed ? t('pages.apiKey.unknown') : t('common.syncingDevice');
 });
 
 // Mask a key like the device does, keeping 3 characters at each end
