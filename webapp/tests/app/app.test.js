@@ -58,6 +58,18 @@ describe('app', () => {
         await openApp('/ap-setup');
     });
 
+    // Changing language on the setup page moves it to another address, which used to look like leaving it
+    it('does not read the settings when the language changes on the setup page', async () => {
+        await openApp('/ap-setup');
+        await useNuxtApp().$i18n.setLocale('it');
+        await vi.waitFor(() => expect(useRoute().path).toBe('/it/ap-setup'));
+        await flushPromises();
+        expect(configCount).toBe(0);
+
+        // Go back to English for the other tests
+        await useNuxtApp().$i18n.setLocale('en');
+    });
+
     // Going from the setup page to the rest of the app still loads them
     it('reads the settings when leaving the setup page', async () => {
         await openApp('/ap-setup');

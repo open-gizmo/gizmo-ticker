@@ -9,11 +9,11 @@ import { useGlobalStore } from '~/composables/stores/useGlobalStore.js';
 const globalStore = useGlobalStore();
 const { t } = useI18n();
 const { startTheme } = useTheme();
-const localePath = useLocalePath();
+const routeBaseName = useRouteBaseName();
 const route = useRoute();
 
 // Whether the setup page of the hotspot is open (through the hotspot the device only offers the Wi-Fi setup, so reading its settings there ends in an error)
-const isSetupPage = computed(() => route.path.replace(/\/$/, '') === localePath('/ap-setup'));
+const isSetupPage = computed(() => routeBaseName(route) === 'ap-setup');
 
 // Load the device config once for the app shell (the Wi-Fi pages scan the networks themselves, so a failed scan can't block the config)
 const loadInitialData = async () => {
