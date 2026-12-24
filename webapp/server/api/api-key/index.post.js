@@ -1,5 +1,5 @@
-import { EspMockError, byteLength, createSuccessResponse, handleEspMockError, readMockJsonBody } from 'gizmo-common/web/server/utils/gizmo-mock.js';
-import { MAX_API_KEY_LENGTH, getEspMockState } from '~~/server/utils/esp-mock-state.js';
+import { EspMockError, createSuccessResponse, handleEspMockError, readMockJsonBody } from 'gizmo-common/web/server/utils/gizmo-mock.js';
+import { getEspMockState, isValidApiKey } from '~~/server/utils/esp-mock-state.js';
 
 export default defineEventHandler(async event => {
     try {
@@ -16,8 +16,8 @@ export default defineEventHandler(async event => {
             throw new EspMockError(400, 'invalid_api_key', 'Invalid apiKey field');
         }
 
-        if (byteLength(apiKey) > MAX_API_KEY_LENGTH) {
-            throw new EspMockError(400, 'invalid_api_key', 'apiKey is too long');
+        if (!isValidApiKey(apiKey)) {
+            throw new EspMockError(400, 'invalid_api_key', 'apiKey is too long or has invalid characters');
         }
 
         // Persist the API key in mock state

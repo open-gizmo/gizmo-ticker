@@ -15,8 +15,8 @@ const char *getCryptoTickerLabel(const char *cryptoCoin) {
 bool parseMarketData(JsonVariantConst marketDoc, const char *cryptoCoin, MarketTickerData &marketData) {
 	JsonVariantConst marketDataJson = marketDoc[0];
 
-	// Check if the market data is present
-	if (marketDataJson.isNull()) {
+	// Check if the market data is present, with a price (a missing one would show as $0.00)
+	if (marketDataJson.isNull() || !marketDataJson["current_price"].is<double>()) {
 		return false;
 	}
 

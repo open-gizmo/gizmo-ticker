@@ -22,6 +22,11 @@ namespace {
 	// Brightness change requested by the web server task, applied by the main loop (MD_MAX72XX is not thread-safe)
 	volatile bool isIntensityChangePending = false;
 
+	// Get the width of the display, in columns
+	uint16_t getDisplayColumns() {
+		return getDeviceConfig().matrixModules * COLUMNS_PER_MODULE;
+	}
+
 	// Format the current price message (the compact text when only that one fits the display whole, as on 12 modules)
 	void formatPriceMessage(char *message, size_t messageLength, const MarketTickerData &marketData) {
 		char tempString[MAX_NUMBER_SIZE];
@@ -41,10 +46,23 @@ namespace {
 		buildCompactPriceText(compactMessage, sizeof(compactMessage), marketData.tickerLabel, tempString, tempString2);
 
 		// Use it when it makes the price and the change fit together
-		const uint16_t displayColumns = getDeviceConfig().matrixModules * COLUMNS_PER_MODULE;
-		if (shouldUseCompactPrice(matrix->getTextColumns(message), matrix->getTextColumns(compactMessage), displayColumns)) {
+		if (shouldUseCompactPrice(matrix->getTextColumns(message), matrix->getTextColumns(compactMessage), getDisplayColumns())) {
 			gizmo::copyString(message, compactMessage, messageLength);
 		}
+	}
+
+	// Format the price alone, as it fits the display, and return whether it does
+	bool formatHeldPriceMessage(char *message, size_t messageLength, const MarketTickerData &marketData) {
+		if (matrix == nullptr) {
+			return false; // Not set up yet: no width to fit
+		}
+
+		// Format with the separators of the settings, and measure with the font of the display
+		return buildHeldPriceText(
+			message, messageLength, marketData.currentPrice, gizmo::getSignificantDecimals(marketData.currentPrice), getDisplayColumns(),
+			[](double value, int decimals, char *output, size_t outputSize) { formatWithDecimals(value, decimals, output, static_cast<byte>(outputSize)); },
+			[](const char *text) -> uint16_t { return matrix->getTextColumns(text); }
+		);
 	}
 
 	// Format the price change message
@@ -178,11 +196,29 @@ void renderNextLedMatrixMessage(const MarketTickerData &marketData, const char *
 	// Print messages
 	switch (switchText) {
 		case PRINT_PRICE:
+			switchText = PRINT_CHANGE; // Move to the next section
+
 			// Show the data only if enabled
 			if (config.currentPriceVisible) {
 				printLogfln("Showing price section...");
+
+				// A text wider than the display would rest on its last characters, so it scrolls by and the price alone rests after it
+				char heldPrice[MAX_NUMBER_SIZE];
 				formatPriceMessage(message, sizeof(message), marketData);
-				printOnLedMatrix(message, sizeof(message), PRICE_MESSAGE_PAUSE); // Print the message on the matrix
+				const bool isWiderThanDisplay = matrix != nullptr && matrix->getTextColumns(message) > getDisplayColumns();
+				if (isWiderThanDisplay && formatHeldPriceMessage(heldPrice, sizeof(heldPrice), marketData)) {
+					printOnLedMatrix(message, sizeof(message));
+					switchText = PRINT_HELD_PRICE;
+				} else {
+					printOnLedMatrix(message, sizeof(message), PRICE_MESSAGE_PAUSE);
+				}
+			}
+			break;
+
+		case PRINT_HELD_PRICE:
+			// Rest on the price, unless it was hidden or changed to one that doesn't fit meanwhile
+			if (config.currentPriceVisible && formatHeldPriceMessage(message, sizeof(message), marketData)) {
+				printOnLedMatrix(message, sizeof(message), PRICE_MESSAGE_PAUSE);
 			}
 
 			// Move to the next section

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import Alert02Icon from '@hugeicons/core-free-icons/Alert02Icon';
 import Cancel01Icon from '@hugeicons/core-free-icons/Cancel01Icon';
 import CheckmarkCircle02Icon from '@hugeicons/core-free-icons/CheckmarkCircle02Icon';
@@ -33,12 +33,6 @@ const openPicker = ref(''); // Picker currently open ('coin', 'format', 'modules
 
 // Reactive config payload
 const config = computed(() => globalStore.value.config);
-
-// Number of modules the device runs with now (the one last read or saved), to tell when a save restarts it
-const savedMatrixModules = ref(null);
-watch(() => globalStore.value.configLoaded, isLoaded => {
-    if (isLoaded) savedMatrixModules.value = globalStore.value.config.matrixModules;
-}, { immediate: true });
 
 // Slider percentage for matrix intensity
 const matrixIntensityPercentage = computed(() => {
@@ -135,9 +129,9 @@ const saveCurrentSettings = async () => {
 
     try {
         setBusy(true);
-        const isRestarting = config.value.matrixModules !== savedMatrixModules.value; // The firmware restarts to use a new number of modules
+        const isRestarting = config.value.matrixModules !== globalStore.value.savedMatrixModules; // The firmware restarts to use a new number of modules
         await saveSettings(config.value);
-        savedMatrixModules.value = config.value.matrixModules;
+        globalStore.value.savedMatrixModules = config.value.matrixModules;
         showMessageDialog({
             type: 'success',
             icon: CheckmarkCircle02Icon,

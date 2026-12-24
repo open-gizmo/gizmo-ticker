@@ -103,10 +103,21 @@ describe('mock settings', () => {
     it('checks the API key like the firmware', async () => {
         const tooLong = await callHandler(postApiKey, buildEvent({ apiKey: 'k'.repeat(35) }));
         const notText = await callHandler(postApiKey, buildEvent({ apiKey: 12 }));
+        const longest = await callHandler(postApiKey, buildEvent({ apiKey: 'k'.repeat(34) }));
         const empty = await callHandler(postApiKey, buildEvent({ apiKey: '' }));
         expect(tooLong.response.errorId).toBe('invalid_api_key');
         expect(notText.response.errorMessage).toBe('Invalid apiKey field');
+        expect(longest.statusCode).toBe(200);
         expect(empty.statusCode).toBe(200);
+    });
+
+    // The key goes in an HTTP header as it is, so a line break in it could add headers to the request
+    it('refuses an API key with spaces, line breaks or accents', async () => {
+        for (const apiKey of ['CG-abc\r\nHost: elsewhere', 'CG-abc\n', 'CG abc', 'CG-è']) {
+            const { statusCode, response } = await callHandler(postApiKey, buildEvent({ apiKey }));
+            expect(statusCode, JSON.stringify(apiKey)).toBe(400);
+            expect(response.errorId).toBe('invalid_api_key');
+        }
     });
 });
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readBody } from 'h3';
 import { flushPromises } from '@vue/test-utils';
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime';
@@ -6,16 +6,19 @@ import TickerPage from '~/pages/ticker.vue';
 import DevicePage from '~/pages/device.vue';
 import ApiKeyPage from '~/pages/api-key.vue';
 import { loadDeviceConfig } from '~/composables/useDeviceConfig.js';
-import { useGlobalStore } from '~/composables/stores/useGlobalStore.js';
+import { resetGlobalStore, useGlobalStore } from '~/composables/stores/useGlobalStore.js';
 
 // Confirm every confirmation dialog right away (the tests check what is sent, not the dialog)
 vi.mock('@brumaombra/ui-vintage/confirm-dialog', () => ({
     showConfirmDialog: ({ onConfirm }) => onConfirm()
 }));
 
-// Keep the success and error dialogs out of the page
+// Record the success and error dialogs instead of showing them
+const messages = vi.hoisted(() => []);
 vi.mock('@brumaombra/ui-vintage/message-dialog', () => ({
-    showMessageDialog: () => {}
+    showMessageDialog: options => {
+        messages.push(options);
+    }
 }));
 
 // Settings of the device, as GET /api/config answers them
@@ -31,6 +34,7 @@ const deviceConfig = {
     formatType: 'EU',
     matrixIntensity: 12,
     scrollSpeed: 4,
+    matrixModules: 4,
     ssid: 'Home',
     apiKey: 'CG-***************xyz'
 };
@@ -79,6 +83,16 @@ const registerDeviceEndpoints = () => {
     });
 };
 
+// Pages mounted by the test, unmounted afterwards (their pickers stay in the document otherwise)
+const mountedWrappers = [];
+
+// Mount a page that is unmounted after the test
+const mountPage = async page => {
+    const wrapper = await mountSuspended(page);
+    mountedWrappers.push(wrapper);
+    return wrapper;
+};
+
 // Find a button of a page by its text
 const findButton = (wrapper, text) => wrapper.findAll('button').find(button => button.text().includes(text));
 
@@ -87,13 +101,17 @@ beforeEach(() => {
     isConfigAvailable = true;
     isDeviceAvailable = true;
     savedBodies = [];
+    messages.length = 0;
     resetGizmoStore();
-    const globalStore = useGlobalStore();
-    globalStore.value.configLoaded = false;
-    globalStore.value.configLoadFailed = false;
-    globalStore.value.config = { ...globalStore.value.config, currentPrice: false, priceChange: false, marketCap: false, matrixIntensity: 0, scrollSpeed: 0 };
+    resetGlobalStore();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     registerDeviceEndpoints();
+});
+
+// Unmount the pages and close their dialogs between tests
+afterEach(() => {
+    while (mountedWrappers.length) mountedWrappers.pop().unmount();
+    document.body.innerHTML = '';
 });
 
 // Loading the config: the ticker page may only save what the device sent
@@ -176,6 +194,30 @@ describe('ticker page', () => {
         expect(savedBodies[0]).toMatchObject({ currentPrice: true, marketCap: true, matrixIntensity: 12, scrollSpeed: 4, formatType: 'EU' });
     });
 
+    // Changing tab between picking the modules and saving used to lose the number the device runs with, so the save didn't say that the ticker restarts
+    it('says that the ticker restarts after changing tab before the save', async () => {
+        // Pick 12 modules
+        await loadDeviceConfig();
+        const wrapper = await mountPage(TickerPage);
+        await findButton(wrapper, 'Modules').trigger('click');
+        await vi.waitFor(() => expect(document.body.textContent).toContain('12 modules'));
+        [...document.body.querySelectorAll('button')].find(button => button.textContent.includes('12 modules')).click();
+        await flushPromises();
+
+        // Leave the page, come back and save
+        mountedWrappers.pop().unmount();
+        const reopenedPage = await mountPage(TickerPage);
+        await reopenedPage.find('form').trigger('submit');
+        await vi.waitFor(() => expect(messages).toHaveLength(1));
+        expect(savedBodies[0].matrixModules).toBe(12);
+        expect(messages[0].message).toContain('restarting to use 12 modules');
+
+        // Saving again changes nothing on the device, so it doesn't restart
+        await reopenedPage.find('form').trigger('submit');
+        await vi.waitFor(() => expect(messages).toHaveLength(2));
+        expect(messages[1].message).toContain('saved successfully');
+    });
+
     // The device card lives on the device page, like in every OpenGizmo app
     it('has no device card', async () => {
         await loadDeviceConfig();
@@ -227,6 +269,30 @@ describe('device page', () => {
         expect(wrapper.text()).toContain('Reset saved settings');
     });
 
+    // The reset takes the Wi-Fi and the API key too, and the dialog used to say only that the settings were cleared (in the English of the firmware, in every language)
+    it('says what the reset takes away, and forgets the old settings', async () => {
+        // Reset a device whose settings are loaded
+        registerEndpoint('/api/reset-settings', { method: 'POST', handler: () => ({ errorId: null, errorMessage: null, data: { message: 'Settings cleared. Restarting...' } }) });
+        await loadDeviceConfig();
+        const wrapper = await mountPage(DevicePage);
+        await vi.waitFor(() => expect(wrapper.text()).toContain('Reset saved settings'));
+        await findButton(wrapper, 'Reset saved settings').trigger('click');
+
+        // Expect the dialog to name the Wi-Fi and the hotspot
+        await vi.waitFor(() => expect(messages).toHaveLength(1));
+        expect(messages[0].message).toContain('API key and the Wi-Fi network');
+        expect(messages[0].message).toContain('Gizmo-Ticker');
+
+        // Expect nothing left of the old settings: saving them again used to undo the reset
+        const globalStore = useGlobalStore();
+        expect(globalStore.value.configLoaded).toBe(false);
+        expect(globalStore.value.config.apiKey).toBe('');
+        expect(wrapper.text()).toContain('Couldn\'t read the device');
+        const tickerPage = await mountPage(TickerPage);
+        expect(tickerPage.find('form').exists()).toBe(false);
+        expect(tickerPage.text()).toContain('Try again');
+    });
+
     // The settings form is on the ticker page
     it('has no settings form', async () => {
         await loadDeviceConfig();
@@ -253,6 +319,26 @@ describe('api key page', () => {
         // Expect the trimmed key to be sent, then shown masked once the device answered
         await vi.waitFor(() => expect(savedBodies).toEqual([{ apiKey: 'CG-pasted-key-123' }]));
         await vi.waitFor(() => expect(wrapper.text()).toContain('CG-***********123'));
+    });
+
+    // The page used to say "No key saved yet" whenever the settings weren't there, although the device had a key
+    it('says "no key" only when the device said so', async () => {
+        // Still reading the settings
+        const wrapper = await mountPage(ApiKeyPage);
+        expect(wrapper.text()).toContain('Syncing device');
+
+        // The settings can't be read
+        isConfigAvailable = false;
+        await loadDeviceConfig().catch(() => {});
+        await flushPromises();
+        expect(wrapper.text()).toContain('Couldn\'t read the saved key');
+        expect(wrapper.text()).not.toContain('No key saved yet');
+
+        // The device has no key
+        registerEndpoint('/api/config', () => ({ errorId: null, errorMessage: null, data: { ...deviceConfig, apiKey: '' } }));
+        await loadDeviceConfig();
+        await flushPromises();
+        expect(wrapper.text()).toContain('No key saved yet');
     });
 
     // A key of only spaces is not a key

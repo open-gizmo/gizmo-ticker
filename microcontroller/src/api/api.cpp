@@ -8,6 +8,7 @@
 #include <freertos/task.h>
 #include "../config/config.h"
 #include "../matrix/matrix.h"
+#include "market_error.h"
 #include "market_refresh.h"
 #include "../serial/serial.h"
 #include "../utils/utils.h"
@@ -16,23 +17,24 @@
 /*
 The main loop never performs the blocking HTTP request directly.
 Instead it schedules a refresh task, keeps rendering the last cached snapshot,
-and only surfaces an error when no cached market data is available yet.
+and only surfaces an error when no cached market data is available yet, or when that data is old.
 */
 
 const char marketApiUrlTemplate[] = "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=%s&price_change_percentage=24h"; // Market API URL template
 const char apiKeyHeaderName[] = "x-cg-demo-api-key"; // CoinGecko demo key header
+const char *transferEncodingHeader[] = { "Transfer-Encoding" }; // Header of the reply to keep, which says whether it comes in chunks
 
 namespace {
 	constexpr uint32_t API_TASK_STACK_SIZE = 8192;
+	constexpr uint16_t REPLY_TIMEOUT_MS = 5000; // Longest wait for the reply
+	constexpr unsigned long TLS_HANDSHAKE_TIMEOUT_S = 10; // Longest wait for the secure connection (the default is 2 minutes, with no error on the matrix meanwhile)
 
 	// Shared market-data struct
 	struct MarketDataRuntimeState {
 		MarketTickerData cachedData = { "BTC", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 		bool hasCachedData = false;
-		bool hasPendingError = false;
 		MarketRefreshSchedule refreshSchedule = { false, true, 0, 0, false, 0 }; // A fetch right away
-		char pendingErrorMessage[BUF_SIZE] = "";
-		char lastErrorMessage[BUF_SIZE] = ""; // Error of the last failed fetch, kept for the stale data warning (cleared by a success)
+		char lastErrorMessage[BUF_SIZE] = ""; // Error of the last failed fetch, shown while there is no data and in the stale data warning (cleared by a success, and when a new fetch is asked for)
 		portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 	};
 
@@ -63,21 +65,12 @@ namespace {
 		return dataAvailable;
 	}
 
-	// Consume the latest background refresh error so the main loop can decide whether to surface it
-	bool takePendingRefreshError(char *message, size_t messageLength) {
+	// Read the error of the last fetch, and return whether there is one
+	bool readLastRefreshError(char *message, size_t messageLength) {
 		portENTER_CRITICAL(&marketState.mux);
-
-		// If no error is pending, return false
-		if (!marketState.hasPendingError) {
-			portEXIT_CRITICAL(&marketState.mux);
-			return false;
-		}
-
-		// Otherwise, copy the error message to the output buffer and return true
-		gizmo::copyString(message, marketState.pendingErrorMessage, messageLength);
-		marketState.hasPendingError = false;
+		gizmo::copyString(message, marketState.lastErrorMessage, messageLength);
 		portEXIT_CRITICAL(&marketState.mux);
-		return true;
+		return message[0] != '\0';
 	}
 
 	// Store a successful refresh result and schedule the next periodic update
@@ -85,9 +78,8 @@ namespace {
 		portENTER_CRITICAL(&marketState.mux);
 		marketState.cachedData = marketData;
 		marketState.hasCachedData = true;
-		marketState.hasPendingError = false;
 		marketState.lastErrorMessage[0] = '\0';
-		completeMarketRefresh(marketState.refreshSchedule, true, refreshedAt);
+		completeMarketRefresh(marketState.refreshSchedule, MarketRefreshResult::Success, refreshedAt);
 		portEXIT_CRITICAL(&marketState.mux);
 	}
 
@@ -99,18 +91,22 @@ namespace {
 	}
 
 	// Store a refresh failure so the main loop can retry later without blocking
-	void completeMarketDataRefreshFailure(const char *message, unsigned long failedAt) {
+	void completeMarketDataRefreshFailure(const char *message, MarketRefreshResult result, const char *cryptoCoin, unsigned long failedAt) {
 		portENTER_CRITICAL(&marketState.mux);
-		marketState.hasPendingError = true;
-		completeMarketRefresh(marketState.refreshSchedule, false, failedAt);
-		gizmo::copyString(marketState.pendingErrorMessage, message, sizeof(marketState.pendingErrorMessage));
+		completeMarketRefresh(marketState.refreshSchedule, result, failedAt);
 		gizmo::copyString(marketState.lastErrorMessage, message, sizeof(marketState.lastErrorMessage));
+
+		// Drop the prices of another coin (the coin changed and its first fetch failed), so the error shows instead of the wrong coin
+		if (strcmp(marketState.cachedData.tickerLabel, getCryptoTickerLabel(cryptoCoin)) != 0) {
+			marketState.hasCachedData = false;
+			forgetMarketData(marketState.refreshSchedule);
+		}
 		portEXIT_CRITICAL(&marketState.mux);
 	}
 }
 
-// Get the main market data used by the ticker
-static bool fetchMarketData(JsonDocument &doc, const char *cryptoCoin) {
+// Get the main market data used by the ticker, and return the HTTP status code (or the error of the HTTP client, or MARKET_ERROR_UNREADABLE_ANSWER)
+static int fetchMarketData(JsonDocument &doc, const char *cryptoCoin) {
 	char url[220];
 	WiFiClientSecure clientSecure;
 	HTTPClient http;
@@ -131,31 +127,34 @@ static bool fetchMarketData(JsonDocument &doc, const char *cryptoCoin) {
 	snprintf(url, sizeof(url), marketApiUrlTemplate, getCryptoApiId(cryptoCoin));
 	printLogfln("Requesting URL: %s", url);
 	clientSecure.setInsecure();
+	clientSecure.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT_S);
 	http.begin(clientSecure, url);
-	http.setTimeout(5000);
+	http.setTimeout(REPLY_TIMEOUT_MS);
 	http.addHeader("Accept", "application/json");
 	http.addHeader(apiKeyHeaderName, getDeviceConfig().apiKey);
+	http.collectHeaders(transferEncodingHeader, 1);
 
 	// Send the request
 	const int httpCode = http.GET();
 	if (httpCode != HTTP_CODE_OK) {
 		printLogfln("HTTP call error: %d", httpCode);
 		http.end();
-		return false;
+		return httpCode;
 	}
 
-	// CoinGecko can reply using chunked transfer encoding, decode it before JSON parsing
+	// CoinGecko can reply using chunked transfer encoding, decode it before JSON parsing (only then: the decoder fails on a plain reply)
 	ChunkDecodingStream decodedStream(http.getStream());
-	DeserializationError error = deserializeJson(doc, decodedStream, DeserializationOption::Filter(filter));
-	if (error) {
-		printLogfln("Error while parsing the JSON: %s", error.c_str());
-		http.end();
-		return false;
-	}
+	const bool isChunked = http.header(transferEncodingHeader[0]).equalsIgnoreCase("chunked");
+	Stream &reply = isChunked ? static_cast<Stream &>(decodedStream) : http.getStream();
+	DeserializationError error = deserializeJson(doc, reply, DeserializationOption::Filter(filter));
 
 	// End the HTTP connection
 	http.end();
-	return true;
+	if (error) {
+		printLogfln("Error while parsing the JSON: %s", error.c_str());
+		return MARKET_ERROR_UNREADABLE_ANSWER;
+	}
+	return httpCode;
 }
 
 // Setup the web client
@@ -169,6 +168,7 @@ void setupWebClient() {
 void requestMarketDataRefresh() {
 	portENTER_CRITICAL(&marketState.mux);
 	requestMarketRefresh(marketState.refreshSchedule);
+	marketState.lastErrorMessage[0] = '\0'; // The last error may no longer be true (it was for the old API key or coin)
 	portEXIT_CRITICAL(&marketState.mux);
 }
 
@@ -194,21 +194,22 @@ bool getStaleDataWarning(char *message, size_t messageLength) {
 	return true;
 }
 
-// Fetch and parse the market data
-static bool getStockDataAPI(MarketTickerData &marketData, const char *cryptoCoin) {
+// Fetch and parse the market data, and return HTTP_CODE_OK or why it failed (see buildMarketErrorMessage)
+static int getStockDataAPI(MarketTickerData &marketData, const char *cryptoCoin) {
 	JsonDocument marketDoc;
 
 	// Fetch the market data
-	if (!fetchMarketData(marketDoc, cryptoCoin)) {
-		return false;
+	const int resultCode = fetchMarketData(marketDoc, cryptoCoin);
+	if (resultCode != HTTP_CODE_OK) {
+		return resultCode;
 	}
 
 	// Parse the result into the output model
 	if (!parseMarketData(marketDoc.as<JsonVariantConst>(), cryptoCoin, marketData)) {
 		printLogfln("Missing CoinGecko market data item");
-		return false;
+		return MARKET_ERROR_UNREADABLE_ANSWER;
 	}
-	return true;
+	return resultCode;
 }
 
 // Worker task that performs the blocking HTTP request away from the main loop
@@ -218,7 +219,7 @@ static void marketDataRefreshWorker(void *parameter) {
 	// Read the selected coin once, so the URL and the label always match
 	char cryptoCoin[CRYPTO_COIN_SIZE];
 	gizmo::copyString(cryptoCoin, getDeviceConfig().cryptoCoin, sizeof(cryptoCoin));
-	const bool fetchSucceeded = getStockDataAPI(refreshedMarketData, cryptoCoin);
+	const int resultCode = getStockDataAPI(refreshedMarketData, cryptoCoin);
 	const unsigned long currentMillis = millis();
 
 	// Discard the result if the coin changed during the fetch, and fetch the new coin right away
@@ -230,11 +231,12 @@ static void marketDataRefreshWorker(void *parameter) {
 	}
 
 	// Store the result and schedule the next update
-	if (fetchSucceeded) {
+	if (resultCode == HTTP_CODE_OK) {
 		completeMarketDataRefreshSuccess(refreshedMarketData, currentMillis);
 	} else {
-		const char errorMessageServer[] = "Error while calling the API. Retrying...";
-		completeMarketDataRefreshFailure(errorMessageServer, currentMillis);
+		char errorMessage[BUF_SIZE];
+		buildMarketErrorMessage(errorMessage, sizeof(errorMessage), resultCode);
+		completeMarketDataRefreshFailure(errorMessage, isMarketRequestRefused(resultCode) ? MarketRefreshResult::Refused : MarketRefreshResult::Failure, cryptoCoin, currentMillis);
 	}
 
 	// Delete the worker task when done
@@ -258,7 +260,7 @@ static bool scheduleMarketDataRefresh() {
 	// Start the background worker task
 	if (xTaskCreate(marketDataRefreshWorker, "marketDataFetch", API_TASK_STACK_SIZE, nullptr, 1, nullptr) != pdPASS) {
 		const char errorMessageSchedule[] = "Unable to refresh market data. Retrying...";
-		completeMarketDataRefreshFailure(errorMessageSchedule, millis());
+		completeMarketDataRefreshFailure(errorMessageSchedule, MarketRefreshResult::Failure, getDeviceConfig().cryptoCoin, millis());
 		return false;
 	}
 
@@ -272,7 +274,7 @@ bool callAPI(MarketTickerData &marketData) {
 
 	// Check if the API key is present
 	if (getDeviceConfig().apiKey[0] == '\0') {
-		const char errorMessageApi[] = "API key is not present. Use the web page to insert the key and try again.";
+		const char errorMessageApi[] = "No CoinGecko API key yet. Add it on the web page, http://gizmo-ticker.local";
 		printLogfln(errorMessageApi);
 		printOnLedMatrix(errorMessageApi, sizeof(errorMessageApi)); // Print the message on the matrix
 		return false; // If error, return false
@@ -284,18 +286,15 @@ bool callAPI(MarketTickerData &marketData) {
 		scheduleMarketDataRefresh();
 	}
 
-	// Show a fetch error only when there is no cached data to display yet
-	if (takePendingRefreshError(errorMessage, sizeof(errorMessage)) && !readCachedMarketData(marketData)) {
-		printLogfln(errorMessage);
+	// Show the data, if there is any
+	if (readCachedMarketData(marketData)) {
+		return true;
+	}
+
+	// Otherwise show why, over and over until a fetch works (shown once, it left the matrix dark until the next failure)
+	if (readLastRefreshError(errorMessage, sizeof(errorMessage))) {
+		printLogfln("%s", errorMessage);
 		printOnLedMatrix(errorMessage, strlen(errorMessage) + 1);
-		return false;
 	}
-
-	// If no cached data, return false
-	if (!readCachedMarketData(marketData)) {
-		return false;
-	}
-
-	// If no error, return true
-	return true;
+	return false;
 }

@@ -89,10 +89,11 @@ Behind the scenes, the firmware and web app stay aligned through the same settin
 - ESP32 firmware with Wi-Fi setup, settings stored in flash, and embedded HTTP configuration.
 - Web-based configuration for Wi-Fi credentials, API key, and display settings.
 - The price and its daily change shown together on wide displays (such as 12 modules), in a shorter text when the full one doesn't fit.
+- On narrow displays, the full text scrolls by, then a price that fits (like `98,765` on 4 modules) stays still for 30 seconds.
 - Adjustable scroll speed, selected metrics, and matrix behavior.
 - Nuxt 4 interface that mirrors the firmware configuration flow.
 - `@brumaombra/ui-vintage` UI system shared across layout, forms, dialogs, and overlays.
-- English and Italian localization with browser language detection.
+- English and Italian localization, picked from the menu of the web app.
 - Captive-portal setup flow in AP mode and `gizmo-ticker.local` hostname access after joining Wi-Fi. The API only answers the dashboard's own page, under the ticker's own name or address, and through the setup hotspot only the Wi-Fi setup.
 - Factory reset: hold the board's BOOT button for 10 seconds while it runs to forget the Wi-Fi and the settings, and start again from the setup hotspot.
 - A Markdown guide for AI agents at `/llms.txt`, describing the ticker and its API with its address filled in.
@@ -129,7 +130,11 @@ Use this path if you just want to flash the prebuilt firmware from the website. 
 
 5. **Wait until the flashing process completes.**
 
-6. **Enjoy your Gizmo Ticker!**
+6. **Set up the Wi-Fi from your phone.** Join the `Gizmo-Ticker` Wi-Fi: the setup page opens by itself. Pick your network and type its password.
+
+7. **Add your CoinGecko API key.** The prices come from CoinGecko, which gives a free Demo API key at [coingecko.com/en/api](https://www.coingecko.com/en/api). Open `http://gizmo-ticker.local` on your network, and paste the key on the **API Key** page.
+
+8. **Enjoy your Gizmo Ticker!**
 
 ### 🛠️ More technical option
 
@@ -227,7 +232,7 @@ The firmware is responsible for the runtime behavior of the physical ticker.
 
 The firmware is split into focused modules under `microcontroller/src/`:
 
-- 📡 `api/` handles market data fetching (`market_refresh.*` decides when to fetch, `market_data.*` reads the CoinGecko reply).
+- 📡 `api/` handles market data fetching (`market_refresh.*` decides when to fetch, `market_data.*` reads the CoinGecko reply, `market_error.*` says why a fetch failed).
 - ⚙️ `config/` centralizes settings, defaults, and validation.
 - 📖 `guide/` writes the Markdown guide for AI agents (`agent_guide.*`), hardware-free.
 - 📺 `matrix/` manages LED output and scrolling text.
@@ -237,7 +242,7 @@ The firmware is split into focused modules under `microcontroller/src/`:
 
 ### 🧪 Tests
 
-The hardware-free logic (the settings format of the web API, when to fetch the market data, how its reply is read, the text of the price, and the guide for agents) is tested on your computer, no board needed:
+The hardware-free logic (the settings format of the web API, when to fetch the market data, how its reply is read, why a fetch failed, the text of the price, and the guide for agents) is tested on your computer, no board needed:
 
 ```bash
 cd microcontroller
@@ -296,7 +301,7 @@ Nothing needs a secrets file: the Wi-Fi, the API key and the settings are set fr
 
 ### Device Settings
 
-The ticker keeps its runtime settings in a shared `DeviceConfig` model defined in `microcontroller/src/config/config.h` and initialized in `microcontroller/src/config/config.cpp`.
+The ticker keeps its runtime settings in a shared `DeviceConfig` model defined in `microcontroller/src/config/device_config.h` and initialized in `microcontroller/src/config/config.cpp`.
 
 The main adjustable values are:
 
@@ -319,21 +324,22 @@ The firmware starts with a practical default configuration:
 - all market sections enabled
 - `bitcoin` as the default coin
 - US-style number formatting
-- a moderate matrix intensity
-- a readable scroll speed for the LED matrix
+- a low matrix intensity (1 of 15)
+- a slow scroll speed (1 of 15)
 
 ### Runtime Flow
 
 The device is configured through its embedded web UI and local network flow.
 
-1. The ESP32 starts in access point mode on first boot.
-2. The web app lets you edit the ticker settings in the browser.
-3. The firmware stores the settings locally and reuses them after reboot.
-4. The device can then be reached on the local network using `gizmo-ticker.local` on supported setups.
+1. The ESP32 opens its setup hotspot on first boot, which only offers the Wi-Fi setup.
+2. Once connected, the device can be reached on the local network, using `gizmo-ticker.local` on supported setups.
+3. The web app lets you save the API key and edit the ticker settings in the browser.
+4. The firmware stores the settings locally and reuses them after reboot.
 
 ### Key Files
 
-- `microcontroller/src/config/config.h` for the device config structure and hardware constants.
+- `microcontroller/src/config/device_config.h` for the device config structure and its limits.
+- `microcontroller/src/config/config.h` for the hardware constants.
 - `microcontroller/src/config/config.cpp` for defaults and runtime state.
 - `webapp/app/composables/stores/useGlobalStore.js` for shared UI and device-backed state.
 - `webapp/app/composables/useDeviceApi.js` for browser-to-device communication.
@@ -355,10 +361,13 @@ The workflow only runs on `main`, and needs these secrets, on the repository or 
 
 - The LED matrix powers on but shows no text: verify the MAX7219 wiring against the pinout above, check that the matrix is using the `FC16_HW` layout, and that the number of modules in the settings matches the display.
 - The web UI does not open after joining Wi-Fi: make sure the ESP32 is connected to the same network and try the `gizmo-ticker.local` hostname if your router supports mDNS.
-- The ticker does not update with new prices: confirm the Wi-Fi credentials and the market data API key are saved correctly in the setup flow.
-- The matrix shows `Prices from N min ago` before the prices: the last fetches failed for more than 12 minutes, so the prices on screen are old. The rest of the message says why (for example a wrong API key or no internet). Saving a new API key fetches again right away.
-- The display scrolls too fast or too slow: adjust the scroll speed in the web configuration and rebuild the embedded assets if needed.
-- The AP setup flow never appears: power-cycle the device and check the firmware logs for Wi-Fi connection errors or saved configuration issues.
+- The matrix shows an error instead of the prices: it says what is wrong.
+	- `CoinGecko refused the API key`: check the key on the **API Key** page. It must be a CoinGecko **Demo** key. Saving a new key fetches again right away.
+	- `Too many requests to CoinGecko`: the key reached its limit. The ticker tries again every 6 minutes.
+	- `Can't reach CoinGecko`: the Wi-Fi works, but the internet connection doesn't. The ticker tries again every 30 seconds.
+- The matrix shows `Prices from N min ago` before the prices: the last fetches failed for more than 12 minutes, so the prices on screen are old. The rest of the message says why, with the same words as above.
+- The display scrolls too fast or too slow: change the scroll speed on the **Ticker** page. It applies from the next message.
+- The setup hotspot never appears: it opens when no network is saved, or about 12 seconds after the saved one fails to connect. Power-cycle the device, and flash the `debug` profile to read the Wi-Fi errors in the serial log.
 
 <a id="license"></a>
 ## 📄 License

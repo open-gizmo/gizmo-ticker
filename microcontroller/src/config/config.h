@@ -36,12 +36,13 @@ extern AsyncWebServer server;
 
 // Scrolling text configuration
 enum printType { PRINT_PRICE = 0,
-	PRINT_CHANGE = 1,
-	PRINT_MARKET_CAP = 2,
-	PRINT_DAILY_HIGH_LOW = 3,
-	PRINT_YEAR_HIGH_LOW = 4,
-	PRINT_OPEN = 5,
-	PRINT_VOLUME = 6 };
+	PRINT_HELD_PRICE = 1, // The price alone, after a price text wider than the display
+	PRINT_CHANGE = 2,
+	PRINT_MARKET_CAP = 3,
+	PRINT_DAILY_HIGH_LOW = 4,
+	PRINT_YEAR_HIGH_LOW = 5,
+	PRINT_OPEN = 6,
+	PRINT_VOLUME = 7 };
 extern printType switchText;
 extern uint8_t scrollDelay;
 extern textEffect_t scrollEffect;

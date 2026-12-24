@@ -87,6 +87,17 @@ void test_empty_reply_is_rejected() {
 	TEST_ASSERT_FALSE(parseMarketData(errorObject.as<JsonVariantConst>(), "bitcoin", marketData));
 }
 
+// A reply without a price used to show the coin at $0.00
+void test_reply_without_a_price_is_rejected() {
+	const JsonDocument nullPrice = parseReply(R"([{"current_price":null,"market_cap":2300000000}])");
+	const JsonDocument missingPrice = parseReply(R"([{"market_cap":2300000000}])");
+	MarketTickerData marketData = {};
+
+	// Expect both to be rejected
+	TEST_ASSERT_FALSE(parseMarketData(nullPrice.as<JsonVariantConst>(), "kaspa", marketData));
+	TEST_ASSERT_FALSE(parseMarketData(missingPrice.as<JsonVariantConst>(), "kaspa", marketData));
+}
+
 // Run all the market data tests
 int main() {
 	UNITY_BEGIN();
@@ -95,5 +106,6 @@ int main() {
 	RUN_TEST(test_reply_fills_every_field);
 	RUN_TEST(test_integer_values_are_read);
 	RUN_TEST(test_empty_reply_is_rejected);
+	RUN_TEST(test_reply_without_a_price_is_rejected);
 	return UNITY_END();
 }

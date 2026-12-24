@@ -33,7 +33,6 @@ namespace {
 		return true;
 	}
 
-	// Validate the numeric fields
 	// Check that the number of matrix modules is a whole number of 4-in-1 boards
 	bool validateMatrixModulesField(AsyncWebServerRequest *request, JsonVariantConst value) {
 		// Null is allowed
@@ -52,6 +51,7 @@ namespace {
 		return true;
 	}
 
+	// Validate the numeric fields
 	bool validateLevelField(AsyncWebServerRequest *request, JsonVariantConst value, const char *fieldName) {
 		// Null is allowed
 		if (value.isNull()) {
@@ -173,8 +173,9 @@ void setupSettingsPostRoute() {
 
 		// Apply changes
 		setDeviceConfig(config);
-		if (strcmp(previousCryptoCoin, config.cryptoCoin) != 0){ requestMarketDataRefresh(); // The cached prices are for the old coin (the other settings only change how they are shown)
-}
+		if (strcmp(previousCryptoCoin, config.cryptoCoin) != 0) {
+			requestMarketDataRefresh(); // The cached prices are for the old coin (the other settings only change how they are shown)
+		}
 		queueMatrixIntensityChange(); // Applied by the main loop, which owns the matrix
 		setMatrixSpeed(config.scrollSpeed);
 
@@ -186,7 +187,8 @@ void setupSettingsPostRoute() {
 		if (config.matrixModules != previousMatrixModules) {
 			printLogfln("Matrix modules changed to %u, restarting", config.matrixModules);
 			gizmo::scheduleRestart();
-		} });
+		}
+	});
 
 	// OPTIONS request for preflighted requests
 	server.on("/api/settings", HTTP_OPTIONS, [](AsyncWebServerRequest *request) {

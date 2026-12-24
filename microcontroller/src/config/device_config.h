@@ -24,6 +24,18 @@ constexpr bool isValidMatrixModules(long modules) {
 	return modules >= MATRIX_MODULES_MIN && modules <= MATRIX_MODULES_MAX && modules % MATRIX_MODULES_STEP == 0;
 }
 
+// Whether a text is one the device can store and send as an API key: visible ASCII characters only, since it goes in an HTTP header as it is (empty clears the key)
+constexpr bool isValidApiKey(const char *apiKey) {
+	size_t length = 0;
+	while (apiKey[length] != '\0') {
+		if (apiKey[length] <= ' ' || apiKey[length] > '~' || length >= API_KEY_SIZE - 1) {
+			return false;
+		}
+		length++;
+	}
+	return true;
+}
+
 struct DeviceConfig {
 	bool currentPriceVisible;
 	bool priceChangeVisible;

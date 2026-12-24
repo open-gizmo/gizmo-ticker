@@ -31,7 +31,7 @@
             "clear_settings_failed": "Il dispositivo non è riuscito a reimpostare le impostazioni salvate. Riprova.",
             "missing_api_key": "Inserisci una chiave API prima di salvare.",
             "invalid_settings_field": "Una delle impostazioni ha un valore che il dispositivo non accetta. Controllale e riprova.",
-            "invalid_api_key": "La chiave API non è valida o è troppo lunga (al massimo 34 caratteri).",
+            "invalid_api_key": "La chiave API non è valida. Una chiave ha al massimo 34 caratteri, senza spazi né accenti.",
             "api_key_save_failed": "Il dispositivo non è riuscito a salvare la chiave API. Riprova.",
             "settings_save_failed": "Il dispositivo non è riuscito a salvare le impostazioni. Riprova."
         }
@@ -41,7 +41,7 @@
             "title": "Chiave API",
             "label": "Chiave API",
             "placeholder": "Incolla la tua chiave API",
-            "note": "Usa una chiave con una quota sufficiente per interrogazioni frequenti. Il firmware attuale si aspetta la chiave API come stringa semplice.",
+            "note": "I prezzi arrivano da CoinGecko. Crea una chiave API Demo gratuita su coingecko.com/en/api e incollala qui. Il ticker la prova subito: se i prezzi non si caricano, la matrice dice perché.",
             "saveAction": "Salva chiave API",
             "saveSuccess": "La chiave API è stata salvata correttamente!",
             "saveError": "Si è verificato un errore durante il salvataggio della chiave API",
@@ -49,7 +49,8 @@
             "confirmMessage": "Memorizzare questa chiave API sul dispositivo e sostituire il valore attuale?",
             "newKeyTitle": "Nuova chiave",
             "currentKeyLabel": "Chiave salvata",
-            "notSet": "Nessuna chiave salvata"
+            "notSet": "Nessuna chiave salvata",
+            "unknown": "Impossibile leggere la chiave salvata"
         },
         "ticker": {
             "title": "Ticker",
@@ -90,17 +91,17 @@
             },
             "formatType": {
                 "label": "Separatore delle migliaia",
-                "note": "La formattazione verra aggiornata al prossimo refresh dell'API.",
+                "note": "Il nuovo formato si vede dal prossimo messaggio sulla matrice.",
                 "usMeta": "Virgola per le migliaia, punto per i decimali",
                 "euMeta": "Punto per le migliaia, virgola per i decimali"
             },
             "matrixIntensity": {
                 "label": "Intensità matrice",
-                "note": "Controlla la luminosita dei moduli della matrice."
+                "note": "Controlla la luminosità dei moduli della matrice."
             },
             "scrollSpeed": {
                 "label": "Velocità di scorrimento",
-                "note": "Controlla la velocita con cui ogni blocco di testo attraversa il display."
+                "note": "Controlla la velocità con cui ogni blocco di testo attraversa il display."
             },
             "matrixModules": {
                 "label": "Moduli",
@@ -118,15 +119,15 @@
             "title": "Dispositivo",
             "resetAction": "Reimposta impostazioni salvate",
             "resetInfoTitle": "Riavvio dispositivo",
-            "resetInfoMessage": "Le impostazioni del dispositivo sono state cancellate e il firmware si sta riavviando.",
+            "resetInfoMessage": "Il ticker ha dimenticato le impostazioni, la chiave API e la rete Wi-Fi, e si sta riavviando nel suo hotspot di configurazione. Connettiti al Wi-Fi Gizmo-Ticker per configurarlo di nuovo.",
             "resetError": "Si è verificato un errore durante il ripristino delle impostazioni",
             "resetConfirmTitle": "Reimposta impostazioni salvate",
-            "resetConfirmMessage": "Cancellare le impostazioni salvate e riavviare il firmware?"
+            "resetConfirmMessage": "Il ticker dimenticherà le impostazioni, la chiave API e la rete Wi-Fi, poi si riavvierà nel suo hotspot di configurazione. Dovrai connetterti al Wi-Fi Gizmo-Ticker per configurarlo di nuovo."
         }
     },
     "gizmo": {
         "errors": {
-            "backToHome": "Torna alla configurazione"
+            "backToHome": "Torna al ticker"
         }
     }
 }
